@@ -25,7 +25,7 @@ use Joomla\CMS\Toolbar\ToolbarHelper;
  */
 class HtmlView extends BaseHtmlView
 {
-    /** @var array */
+    /** @var array<string,mixed> */
     public $summary = [];
 
     /** @var object[] */
@@ -41,13 +41,14 @@ class HtmlView extends BaseHtmlView
     {
         /** @var \Lycorax\Component\Lycoraxalt\Administrator\Model\DashboardModel $model */
         $model           = $this->getModel();
+        /** @var \Joomla\CMS\Application\AdministratorApplication $app */
+        $app             = Factory::getApplication();
+        $user            = $app->getIdentity();
+        $sources         = $model::readableSources($user);
         $this->summary   = $model->getSummary();
-        $this->preview   = $model->getPreview(200);
-        $this->manual    = $model->getManual(100);
+        $this->preview   = $model->getPreview(200, $sources);
+        $this->manual    = $model->getManual(100, $sources);
         $this->seoExtras = (bool) ComponentHelper::getParams('com_lycoraxalt')->get('seo_extras', 1);
-
-        $app  = Factory::getApplication();
-        $user = $app->getIdentity();
 
         ToolbarHelper::title(Text::_('COM_LYCORAXALT'), 'images');
 

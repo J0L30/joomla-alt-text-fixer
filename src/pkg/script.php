@@ -31,6 +31,8 @@ class Pkg_LycoraxaltInstallerScript extends InstallerScript
     /**
      * @param   string            $type    install|update|discover_install|uninstall
      * @param   InstallerAdapter  $parent  Installer adapter.
+     *
+     * @return  bool
      */
     public function postflight($type, $parent)
     {
@@ -60,6 +62,8 @@ class Pkg_LycoraxaltInstallerScript extends InstallerScript
      * Removes the cached /llms.txt and image sitemap so nothing of the extension stays behind.
      *
      * @param   InstallerAdapter  $parent  Installer adapter.
+     *
+     * @return  bool
      */
     public function uninstall($parent)
     {

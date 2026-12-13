@@ -6,7 +6,7 @@
 	<creationDate>2026-12</creationDate>
 	<copyright>(C) 2026 Youssef Ferri, Lycorax Technologies</copyright>
 	<license>GNU General Public License version 2 or later; see LICENSE.txt</license>
-	<version>1.0.0</version>
+	<version>1.0.1</version>
 	<description>PKG_LYCORAXALT_XML_DESCRIPTION</description>
 	<packager>Youssef Ferri, Lycorax Technologies</packager>
 	<blockChildUninstall>true</blockChildUninstall>

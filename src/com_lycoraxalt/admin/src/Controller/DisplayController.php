@@ -20,6 +20,8 @@ use Lycorax\Component\Lycoraxalt\Administrator\Model\DashboardModel;
  * Main screen plus the three batch actions (scan, fix, undo), each answered in JSON.
  *
  * Every action: POST only, Joomla CSRF token, core.manage on this component.
+ * Reading needs core.manage on Articles / Modules too (least privilege: a user who cannot open
+ * the article manager does not see article titles or alt texts here either).
  * Writing also needs the edit right on each article or module (checked in the model).
  *
  * @since  1.0.0
@@ -29,9 +31,17 @@ class DisplayController extends BaseController
     /** @var string */
     protected $default_view = 'dashboard';
 
+    /**
+     * @param  bool                 $cachable
+     * @param  array<string,mixed>  $urlparams
+     *
+     * @return static
+     */
     public function display($cachable = false, $urlparams = [])
     {
-        if (!$this->app->getIdentity()->authorise('core.manage', 'com_lycoraxalt')) {
+        $user = $this->app->getIdentity();
+
+        if (!$user || !$user->authorise('core.manage', 'com_lycoraxalt')) {
             throw new \Exception(Text::_('JERROR_ALERTNOAUTHOR'), 403);
         }
 
@@ -42,9 +52,10 @@ class DisplayController extends BaseController
     public function scan(): void
     {
         $this->guard();
-        $source = $this->input->post->getCmd('source', 'article');
-        $after  = $this->input->post->getUint('after', 0);
-        $this->respond(fn (DashboardModel $m) => $m->scanBatch($source, (int) $after, $this->batchSize()));
+        $source  = $this->input->post->getCmd('source', 'article');
+        $after   = $this->input->post->getUint('after', 0);
+        $allowed = DashboardModel::readableSources($this->app->getIdentity());
+        $this->respond(fn (DashboardModel $m) => $m->scanBatch($source, (int) $after, $this->batchSize(), $allowed));
     }
 
     /** One Fix all batch. */
@@ -73,13 +84,14 @@ class DisplayController extends BaseController
     /** POST + CSRF token + permission, or a JSON error and stop. */
     private function guard(): void
     {
-        $ok = $this->input->getMethod() === 'POST'
+        $user = $this->app->getIdentity();
+        $ok   = $this->input->getMethod() === 'POST'
             && $this->checkToken('post', false)
-            && $this->app->getIdentity()->authorise('core.manage', 'com_lycoraxalt');
+            && $user
+            && $user->authorise('core.manage', 'com_lycoraxalt');
 
         if (!$ok) {
-            $this->app->setHeader('status', '403', true);
-            $this->sendJson(new JsonResponse(null, Text::_('JERROR_ALERTNOAUTHOR'), true));
+            $this->sendJson(new JsonResponse(null, Text::_('JERROR_ALERTNOAUTHOR'), true), 403);
         }
     }
 
@@ -92,17 +104,27 @@ class DisplayController extends BaseController
             $this->sendJson(new JsonResponse($work($model)));
         } catch (\Throwable $e) {
             // Why a generic message: database errors can contain table names and paths.
-            $this->sendJson(new JsonResponse(null, Text::_('COM_LYCORAXALT_ERROR_BATCH'), true));
+            $this->sendJson(new JsonResponse(null, Text::_('COM_LYCORAXALT_ERROR_BATCH'), true), 500);
         }
     }
 
-    private function sendJson(JsonResponse $response): void
+    private function sendJson(JsonResponse $response, int $status = 200): void
     {
-        $this->app->mimeType = 'application/json';
-        $this->app->setHeader('Content-Type', 'application/json; charset=utf-8', true);
-        $this->app->sendHeaders();
+        /** @var \Joomla\CMS\Application\AdministratorApplication $app */
+        $app           = $this->app;
+        $app->mimeType = 'application/json';
+
+        if ($status !== 200) {
+            $app->setHeader('status', (string) $status, true);
+        }
+
+        $app->setHeader('Content-Type', 'application/json; charset=utf-8', true);
+        // Why: the answer must never be read as HTML or script, nor kept by a browser or proxy cache.
+        $app->setHeader('X-Content-Type-Options', 'nosniff', true);
+        $app->setHeader('Cache-Control', 'no-store, private', true);
+        $app->sendHeaders();
         echo $response;
-        $this->app->close();
+        $app->close();
     }
 
     private function batchSize(): int

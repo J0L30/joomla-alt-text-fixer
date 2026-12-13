@@ -123,6 +123,7 @@ final class HtmlImages
      * with that src. Returns its index in find() or null when it is gone.
      *
      * @param  array  $images  Result of find().
+     * @param  array<int,array<string,mixed>>  $images
      */
     public static function locate(array $images, int $index, string $src): ?int
     {

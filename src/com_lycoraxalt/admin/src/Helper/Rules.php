@@ -69,7 +69,11 @@ final class Rules
     /** List separators: Arabic uses its own comma so RTL text reads naturally. */
     public const SEP = ['en' => ', ', 'fr' => ', ', 'ar' => '، '];
 
-    /** Strips tags, decodes entities and collapses whitespace. */
+    /**
+     * Strips tags, decodes entities and collapses whitespace.
+     *
+     * @param  mixed  $s  Any scalar; null and non-strings are cast.
+     */
     public static function clean($s): string
     {
         $s = (string) $s;
@@ -92,7 +96,11 @@ final class Rules
         return mb_strtolower($s, 'UTF-8');
     }
 
-    /** "fr-FR", "fr_CA", "ar-AA" -> "fr" / "ar". Anything unsupported -> null. */
+    /**
+     * "fr-FR", "fr_CA", "ar-AA" -> "fr" / "ar". Anything unsupported -> null.
+     *
+     * @param  mixed  $v  Language tag.
+     */
     public static function normLang($v): ?string
     {
         if (preg_match('/^([a-z]{2})(?:[-_]|$)/', strtolower(trim((string) $v)), $m) && \in_array($m[1], self::LANGS, true)) {
@@ -169,6 +177,8 @@ final class Rules
     /**
      * Language for one alt. The words added to an alt must follow the script of the title it is
      * built from, or the alt mixes RTL and LTR text and reads badly in a screen reader.
+     *
+     * @param  mixed  $title  Title the alt is built from.
      */
     public static function altLangFor($title, string $siteLang, bool $forced = false, bool $perName = false): string
     {
@@ -194,7 +204,11 @@ final class Rules
         return preg_match('/[éèêàçùœ]|\b(de|du|des|en|pour|avec|la|le|les)\b/iu', $t) ? 'fr' : 'en';
     }
 
-    /** File name without folder, query, Joomla media fragment, extension or size suffix. */
+    /**
+     * File name without folder, query, Joomla media fragment, extension or size suffix.
+     *
+     * @param  mixed  $src  Image path or URL.
+     */
     public static function fileBase($src): string
     {
         $f = (string) $src;
@@ -213,6 +227,9 @@ final class Rules
      * @param  array<string,int>  $seen  Lowercase alt => how many images use it.
      *
      * @return string[] Issue codes; empty means the alt is fine.
+     * @param  mixed  $alt
+     * @param  mixed  $title
+     * @param  mixed  $src
      */
     public static function altIssues($alt, $title = '', array $seen = [], $src = ''): array
     {
@@ -272,7 +289,11 @@ final class Rules
         return $cut . '…';
     }
 
-    /** Angle key (FRONT, BACK...) named in a file name, or null. */
+    /**
+     * Angle key (FRONT, BACK...) named in a file name, or null.
+     *
+     * @param  mixed  $src
+     */
     public static function angleFromFile($src): ?string
     {
         $file = basename((string) preg_replace('/[?#].*$/', '', (string) $src));
@@ -300,7 +321,11 @@ final class Rules
         return null;
     }
 
-    /** Is this text just a camera or file name ("IMG_1234", "DSC0042", "a1b2c3d4e5")? */
+    /**
+     * Is this text just a camera or file name ("IMG_1234", "DSC0042", "a1b2c3d4e5")?
+     *
+     * @param  mixed  $s
+     */
     public static function looksLikeFilename($s): bool
     {
         $s = trim((string) $s);
@@ -318,6 +343,8 @@ final class Rules
     /**
      * Is the image file named like a camera or app made it ("IMG_1234.jpg", "WhatsApp Image ...", a hash)?
      * Only flagged: renaming files can break links, so the extension never renames them.
+     *
+     * @param  mixed  $src
      */
     public static function isCameraFilename($src): bool
     {
@@ -333,7 +360,12 @@ final class Rules
         return self::looksLikeFilename($base) || self::looksLikeFilename(str_replace(['_', '-'], ' ', $base));
     }
 
-    /** Language of one text: Arabic script, else French or English words, else the fallback. */
+    /**
+     * Language of one text: Arabic script, else French or English words, else the fallback.
+     *
+     * @param  mixed  $text
+     * @param  mixed  $fallback
+     */
     public static function textLang($text, $fallback = 'en'): string
     {
         $t            = self::clean($text);
@@ -409,7 +441,7 @@ final class Rules
      * (medium); the nearest heading, the file name or the parent title are only hints (review);
      * with no honest context the alt is left empty rather than inventing what is in the picture.
      *
-     * @param  array   $img   {src, caption, title, parent_title, heading, position}.
+     * @param  array<string,mixed>  $img   {src, caption, title, parent_title, heading, position}.
      * @param  string  $lang  en|fr|ar.
      *
      * @return array{alt:string,confidence:string,lang:string}

@@ -36,6 +36,9 @@ class DashboardModel extends BaseDatabaseModel
     /** Scan order of the sources. */
     public const SOURCES = ['article', 'module'];
 
+    /** The Joomla manager each source belongs to: reading a source here needs core.manage there. */
+    private const SOURCE_MANAGER = ['article' => 'com_content', 'module' => 'com_modules'];
+
     /** Article fields that hold HTML, and the JSON image keys. */
     private const HTML_FIELDS = ['introtext', 'fulltext'];
     private const JSON_IMAGES = [
@@ -43,9 +46,26 @@ class DashboardModel extends BaseDatabaseModel
         'image_fulltext' => ['alt' => 'image_fulltext_alt', 'empty' => 'image_fulltext_alt_empty', 'caption' => 'image_fulltext_caption'],
     ];
 
+    /**
+     * Sources this user may read: those whose own manager (Articles, Modules) they may open.
+     *
+     * @return string[]
+     */
+    public static function readableSources(User $user): array
+    {
+        return array_values(array_filter(
+            self::SOURCES,
+            static fn (string $s): bool => (bool) $user->authorise('core.manage', self::SOURCE_MANAGER[$s])
+        ));
+    }
+
     /* ------------------------------------------------------------------ Summary */
 
-    /** Numbers for the main screen. */
+    /**
+     * Numbers for the main screen.
+     *
+     * @return array<string,mixed>
+     */
     public function getSummary(): array
     {
         $db = $this->getDatabase();
@@ -103,24 +123,49 @@ class DashboardModel extends BaseDatabaseModel
         return $out;
     }
 
-    /** Dry-run preview: exactly what Fix all would write. */
-    public function getPreview(int $limit = 200): array
+    /**
+     * Dry-run preview: exactly what Fix all would write.
+     *
+     * @param  string[]  $sources  Sources the user may read (see readableSources()).
+     *
+     * @return object[]
+     */
+    public function getPreview(int $limit = 200, array $sources = self::SOURCES): array
     {
+        $sources = array_values(array_intersect($sources, self::SOURCES));
+
+        if (!$sources) {
+            return [];
+        }
+
         $db = $this->getDatabase();
         $q  = $db->getQuery(true)
             ->select($db->quoteName(['id', 'source', 'item_id', 'field', 'src', 'item_title', 'has_alt', 'current_alt', 'issues', 'suggestion', 'confidence', 'lang']))
             ->from($db->quoteName(self::T_ITEMS))
             ->where($db->quoteName('fixable') . ' = 1')
             ->where($db->quoteName('status') . ' = ' . $db->quote(''))
+            ->whereIn($db->quoteName('source'), $sources, ParameterType::STRING)
             ->order($db->quoteName('id') . ' ASC')
             ->setLimit($limit);
 
         return $db->setQuery($q)->loadObjectList();
     }
 
-    /** Images with a problem that Fix all does not change: to review by hand. */
-    public function getManual(int $limit = 100): array
+    /**
+     * Images with a problem that Fix all does not change: to review by hand.
+     *
+     * @param  string[]  $sources  Sources the user may read (see readableSources()).
+     *
+     * @return object[]
+     */
+    public function getManual(int $limit = 100, array $sources = self::SOURCES): array
     {
+        $sources = array_values(array_intersect($sources, self::SOURCES));
+
+        if (!$sources) {
+            return [];
+        }
+
         $db = $this->getDatabase();
         $q  = $db->getQuery(true)
             ->select($db->quoteName(['id', 'source', 'item_id', 'field', 'src', 'item_title', 'has_alt', 'current_alt', 'issues', 'camera']))
@@ -128,6 +173,7 @@ class DashboardModel extends BaseDatabaseModel
             ->where($db->quoteName('issues') . ' <> ' . $db->quote(''))
             ->where($db->quoteName('fixable') . ' = 0')
             ->where($db->quoteName('status') . ' <> ' . $db->quote('fixed'))
+            ->whereIn($db->quoteName('source'), $sources, ParameterType::STRING)
             ->order($db->quoteName('id') . ' ASC')
             ->setLimit($limit);
 
@@ -142,10 +188,11 @@ class DashboardModel extends BaseDatabaseModel
      * @param  string  $source   "article" or "module".
      * @param  int     $afterId  Last id done (0 = start of this source).
      * @param  int     $size     Records per batch.
+     * @param  string[] $allowed  Sources this user may read; the others are passed over, not scanned.
      *
      * @return array{source:string,after:int,done:bool,images:int}
      */
-    public function scanBatch(string $source, int $afterId, int $size): array
+    public function scanBatch(string $source, int $afterId, int $size, array $allowed = self::SOURCES): array
     {
         $source = \in_array($source, self::SOURCES, true) ? $source : 'article';
         $size   = max(1, min(200, $size));
@@ -157,7 +204,8 @@ class DashboardModel extends BaseDatabaseModel
         }
 
         $lang   = $this->siteLang();
-        $rows   = $source === 'article' ? $this->loadArticles($afterId, $size) : $this->loadModules($afterId, $size);
+        $rows   = !\in_array($source, $allowed, true) ? []
+            : ($source === 'article' ? $this->loadArticles($afterId, $size) : $this->loadModules($afterId, $size));
         $now    = Factory::getDate()->toSql();
         $images = 0;
         $last   = $afterId;
@@ -191,7 +239,11 @@ class DashboardModel extends BaseDatabaseModel
         return ['source' => $source, 'after' => $last, 'done' => $done, 'images' => $images];
     }
 
-    /** Images of one article or module, with the context the rules use. */
+    /**
+     * Images of one article or module, with the context the rules use.
+     *
+     * @return array<int,array<string,mixed>>
+     */
     private function collect(string $source, object $r): array
     {
         $out = [];
@@ -238,6 +290,9 @@ class DashboardModel extends BaseDatabaseModel
         return $out;
     }
 
+    /**
+     * @return array<int,array<string,mixed>>
+     */
     private function collectHtml(string $field, string $html, string $context, string $title): array
     {
         $out = [];
@@ -260,6 +315,10 @@ class DashboardModel extends BaseDatabaseModel
         return $out;
     }
 
+    /**
+     * @param  array<string,mixed>  $img
+     * @param  array<string,mixed>  $ev
+     */
     private function insertItem(string $source, int $itemId, array $img, array $ev, string $title, string $now): void
     {
         $alt = $img['alt'];
@@ -325,7 +384,11 @@ class DashboardModel extends BaseDatabaseModel
         }
     }
 
-    /** Site language and the owner's language setting. */
+    /**
+     * Site language and the owner's language setting.
+     *
+     * @return array<string,mixed>
+     */
     private function siteLang(): array
     {
         $mode   = (string) ComponentHelper::getParams('com_lycoraxalt')->get('language', 'auto');
@@ -341,6 +404,11 @@ class DashboardModel extends BaseDatabaseModel
         return Rules::detectLang($mode, $locale, $db->setQuery($q)->loadColumn());
     }
 
+    /**
+     * @param  int[]  $ids
+     *
+     * @return object[]
+     */
     private function loadArticles(int $afterId, int $size, array $ids = []): array
     {
         $db = $this->getDatabase();
@@ -361,6 +429,11 @@ class DashboardModel extends BaseDatabaseModel
         return $db->setQuery($q)->loadObjectList();
     }
 
+    /**
+     * @param  int[]  $ids
+     *
+     * @return object[]
+     */
     private function loadModules(int $afterId, int $size, array $ids = []): array
     {
         $db     = $this->getDatabase();
@@ -497,8 +570,8 @@ class DashboardModel extends BaseDatabaseModel
      * Writes one alt into the in-memory copy of the record's fields.
      * Returns what was there before, or null when the image changed since the scan.
      *
-     * @param  array    $fields  Field name => value, changed in place.
-     * @param  ?string  $alt     New alt, or null to remove the attribute/key.
+     * @param  array<string,string>  $fields  Field name => value, changed in place.
+     * @param  ?string               $alt     New alt, or null to remove the attribute/key.
      *
      * @return array{existed:bool,alt:?string,old_tag:?string,new_tag:?string}|null
      */
@@ -527,7 +600,14 @@ class DashboardModel extends BaseDatabaseModel
                 $json[$key] = $alt;
             }
 
-            $fields['images'] = json_encode($json);
+            $encoded = json_encode($json);
+
+            // Why: json_encode() returns false on bad UTF-8; writing that would empty the article's images field.
+            if ($encoded === false) {
+                return null;
+            }
+
+            $fields['images'] = $encoded;
 
             return ['existed' => $existed, 'alt' => $before, 'old_tag' => null, 'new_tag' => null];
         }
@@ -556,7 +636,11 @@ class DashboardModel extends BaseDatabaseModel
         return ((int) $row->has_alt === 1) === ($now !== null) && (string) $row->current_alt === (string) $now;
     }
 
-    /** The first time an image is changed, its alt (or "no alt at all") is kept for Undo. */
+    /**
+     * The first time an image is changed, its alt (or "no alt at all") is kept for Undo.
+     *
+     * @param  array<string,mixed>  $res
+     */
     private function keepOriginal(object $row, array $res): void
     {
         $db     = $this->getDatabase();
@@ -719,7 +803,11 @@ class DashboardModel extends BaseDatabaseModel
         return [\count($done), \count($failed)];
     }
 
-    /** Restores one image in the in-memory fields. */
+    /**
+     * Restores one image in the in-memory fields.
+     *
+     * @param  array<string,string>  $fields  Field name => value, changed in place.
+     */
     private function restoreOne(array &$fields, object $o): bool
     {
         $field    = (string) $o->field;
@@ -740,7 +828,14 @@ class DashboardModel extends BaseDatabaseModel
                 $json[$key] = $original;
             }
 
-            $fields['images'] = json_encode($json);
+            $encoded = json_encode($json);
+
+            // Same guard as in applyOne(): never write false (an empty images field) back.
+            if ($encoded === false) {
+                return false;
+            }
+
+            $fields['images'] = $encoded;
 
             return true;
         }
@@ -793,6 +888,9 @@ class DashboardModel extends BaseDatabaseModel
         $db->setQuery($q)->execute();
     }
 
+    /**
+     * @param  array<int|string>  $ids
+     */
     private function deleteOriginals(array $ids): void
     {
         $ids = array_map('intval', $ids);
@@ -809,6 +907,9 @@ class DashboardModel extends BaseDatabaseModel
         )->execute();
     }
 
+    /**
+     * @param  array<int|string>  $ids
+     */
     private function markUndoFailed(array $ids): void
     {
         $ids = array_map('intval', $ids);
@@ -866,7 +967,11 @@ class DashboardModel extends BaseDatabaseModel
             || ($user->authorise('core.edit.own', $asset) && (int) $rec->created_by === (int) $user->id);
     }
 
-    /** Writes only the columns that changed, with a prepared statement. */
+    /**
+     * Writes only the columns that changed, with a prepared statement.
+     *
+     * @param  array<string,string>  $fields
+     */
     private function saveFields(string $source, int $id, object $rec, array $fields): void
     {
         $db    = $this->getDatabase();
@@ -893,6 +998,9 @@ class DashboardModel extends BaseDatabaseModel
         $db->setQuery($q)->execute();
     }
 
+    /**
+     * @param  array<int|string>  $ids
+     */
     private function setStatus(array $ids, string $status): void
     {
         $ids = array_map('intval', $ids);

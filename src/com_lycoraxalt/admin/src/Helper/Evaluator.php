@@ -23,10 +23,11 @@ final class Evaluator
     /**
      * Builds the scan record for one image.
      *
-     * @param  array  $img   alt (null = no alt attribute), src, title, caption, parent_title, heading,
+     * @param  array<string,mixed>  $img   alt (null = no alt attribute), src, title, caption, parent_title, heading,
      *                       position, decorative (true when the owner marked the image as decorative).
-     * @param  array  $seen  Lowercase alt => number of images using it.
-     * @param  array  $lang  {lang, forced, mixed} from Rules::detectLang().
+     *
+     * @param  array<string,int>    $seen  Lowercase alt => number of images using it.
+     * @param  array<string,mixed>  $lang  {lang, forced, mixed} from Rules::detectLang().
      *
      * @return array{issues:string[],camera:bool,suggestion:string,confidence:string,lang:string,fixable:bool}
      */
@@ -73,6 +74,8 @@ final class Evaluator
      * Fix all only writes where the alt is missing, empty, or a file or camera name.
      * Other problems (too long, duplicate, "image of...") are shown for review by hand.
      * Images the owner marked as decorative are never touched.
+     *
+     * @param  string[]  $issues
      */
     public static function fixable(?string $alt, array $issues, bool $decorative = false): bool
     {

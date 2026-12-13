@@ -6,7 +6,7 @@ Suggestions come in English, French, or Arabic and are built only from what is a
 
 ## Download, updates, support
 
-- **Download:** https://j0l30.github.io/joomla-alt-text-fixer/ (latest: [pkg_lycoraxalt-1.0.0.zip](https://j0l30.github.io/joomla-alt-text-fixer/download/pkg_lycoraxalt-1.0.0.zip), checksums in [SHA256SUMS.txt](https://j0l30.github.io/joomla-alt-text-fixer/download/SHA256SUMS.txt))
+- **Download:** https://j0l30.github.io/joomla-alt-text-fixer/ (latest: [pkg_lycoraxalt-1.0.1.zip](https://j0l30.github.io/joomla-alt-text-fixer/download/pkg_lycoraxalt-1.0.1.zip), checksums in [SHA256SUMS.txt](https://j0l30.github.io/joomla-alt-text-fixer/download/SHA256SUMS.txt))
 - **Updates:** Joomla finds new versions on its own through the update server https://j0l30.github.io/joomla-alt-text-fixer/updates/pkg_lycoraxalt.xml (System → Update → Extensions).
 - **Support:** questions and bug reports in [GitHub Issues](https://github.com/J0L30/joomla-alt-text-fixer/issues).
 - **Security:** please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
@@ -26,9 +26,9 @@ Suggestions come in English, French, or Arabic and are built only from what is a
 
 ## Install
 
-1. Download [`pkg_lycoraxalt-1.0.0.zip`](https://j0l30.github.io/joomla-alt-text-fixer/download/pkg_lycoraxalt-1.0.0.zip).
+1. Download [`pkg_lycoraxalt-1.0.1.zip`](https://j0l30.github.io/joomla-alt-text-fixer/download/pkg_lycoraxalt-1.0.1.zip).
 2. In the Joomla administrator go to **System → Install → Extensions** and upload the zip.
-   Or from the command line: `php cli/joomla.php extension:install --path=/path/to/pkg_lycoraxalt-1.0.0.zip`
+   Or from the command line: `php cli/joomla.php extension:install --path=/path/to/pkg_lycoraxalt-1.0.1.zip`
 3. Open **Components → Alt Text Fixer**, press **Scan**, review, then **Fix all** if you agree.
 
 The package installs the component and the **System - Alt Text Fixer** plugin, and turns the plugin on.
@@ -53,10 +53,12 @@ Both files are not served when the site is offline, when the global Robots setti
 - **No outgoing requests from the extension.** Its own code never contacts another server: no analytics, no fonts or scripts from a CDN. Joomla's built-in updater checks the public update file on GitHub Pages (https://j0l30.github.io/joomla-alt-text-fixer/updates/pkg_lycoraxalt.xml) like it does for any extension with an update server; you can turn that off under System → Update Sites.
 - **No telemetry.** Nothing about your site or visitors is collected or sent anywhere.
 - **What becomes public:** only if SEO extras is on, `/llms.txt` and the image sitemap list titles, links, and image addresses of articles that are already published and public. Switch it off in Options and both stop at once.
-- **Access control:** every action needs the `core.manage` permission on the component. Writing also needs the edit permission (or edit own) on each article or module, and items checked out by another user are skipped.
+- **Access control:** every action needs the `core.manage` permission on the component. Article results are only scanned and shown to users who may also open the Articles manager (`core.manage` on `com_content`), module results only to those who may open the Modules manager. Writing also needs the edit permission (or edit own) on each article or module, and items checked out by another user are skipped.
 - **CSRF:** Scan, Fix all and Undo are POST-only and check Joomla's form token.
 - **Database:** every query goes through Joomla's query builder with bound parameters or quoted values.
 - **Errors:** batch failures return a generic message, so database details are not shown in the browser.
+- **Responses:** the batch answers are JSON with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. `/llms.txt` and the sitemap send `nosniff`, `X-Robots-Tag: noindex` and `Vary: Host`.
+- **Host header:** the cached `/llms.txt` and sitemap hold no host name; the site address is added when each request is answered, and requests with a malformed `Host` header are not answered by the extension. Set `$live_site` in `configuration.php` (or let your web server reject unknown host names) so links always use your real domain.
 - **Uninstall:** removes both of its tables (`#__lycoraxalt_items`, `#__lycoraxalt_originals`) and its cached files. Alt text already written into your articles stays; run Undo before uninstalling if you want the originals back.
 
 ## Known trade-off

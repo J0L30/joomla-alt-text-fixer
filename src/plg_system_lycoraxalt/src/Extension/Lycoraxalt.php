@@ -45,6 +45,22 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
     private const LLMS_MAX    = 200;
     private const SITEMAP_MAX = 1000;
 
+    /**
+     * Stands for "scheme://host[:port]" in the cached files.
+     *
+     * Why: the cache holds one host-free copy of each file and the real origin is put in when it is
+     * served. A forged Host header can then never plant its links in the copy other visitors get,
+     * nor fill the cache with one copy per invented host name. It contains a control character, which
+     * is stripped from every piece of article text, so content can never produce it.
+     */
+    private const ORIGIN = "\x1Alcxalt-origin\x1A";
+
+    /** A plain DNS name, IPv4 address or bracketed IPv6 address. Anything else is not served. */
+    private const HOST_RE = '/^(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\[[0-9a-f:.]+\])$/i';
+
+    /**
+     * @return array<string,string>
+     */
     public static function getSubscribedEvents(): array
     {
         return [
@@ -58,6 +74,7 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
     /** Answers /llms.txt and /lycoraxalt-image-sitemap.xml (also behind /index.php/). */
     public function serve(): void
     {
+        /** @var \Joomla\CMS\Application\SiteApplication $app */
         $app = $this->getApplication();
 
         if (!$app->isClient('site') || !ComponentHelper::isEnabled('com_lycoraxalt')) {
@@ -81,14 +98,38 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
             return;
         }
 
+        $origin = $this->origin();
+
+        if ($origin === null) {
+            // A malformed Host header: never build links from it.
+            return;
+        }
+
         $kind = self::FILES[$rel];
-        $body = $this->cached($kind);
+        $body = str_replace(self::ORIGIN, $kind === 'llms' ? $origin : $this->xml($origin), $this->cached($kind));
 
         $app->setHeader('Content-Type', $kind === 'llms' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8', true);
         $app->setHeader('X-Robots-Tag', 'noindex', true);
+        $app->setHeader('X-Content-Type-Options', 'nosniff', true);
+        // Why: the links follow the site address the request was made to; shared caches must keep them apart.
+        $app->setHeader('Vary', 'Host', true);
         $app->sendHeaders();
         echo $body;
         $app->close();
+    }
+
+    /** "scheme://host[:port]" of the site (its live_site setting when set), or null when the host is not a valid name. */
+    private function origin(): ?string
+    {
+        $root = new Uri(Uri::root());
+        $host = (string) $root->getHost();
+        $scheme = strtolower((string) $root->getScheme());
+
+        if (!preg_match(self::HOST_RE, $host) || !\in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        return $root->toString(['scheme', 'host', 'port']);
     }
 
     public function clearCache(): void
@@ -104,7 +145,8 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
 
     private function cached(string $kind): string
     {
-        $id = $kind . '-' . md5(Uri::root());
+        // One copy per file, whatever the Host header said (see ORIGIN).
+        $id = $kind . '-v2';
 
         try {
             $cache = Factory::getContainer()->get(CacheControllerFactoryInterface::class)
@@ -127,7 +169,11 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
         return $body;
     }
 
-    /** Published, public, currently visible articles in public categories. */
+    /**
+     * Published, public, currently visible articles in public categories.
+     *
+     * @return object[]
+     */
     private function articles(int $limit, string $order, bool $withText): array
     {
         $db     = $this->getDatabase();
@@ -158,15 +204,20 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
         return $db->setQuery($q)->loadObjectList();
     }
 
+    /** Article link as ORIGIN + path, so the cached copy holds no host. */
     private function url(object $a): string
     {
-        return Route::link(
+        $path = Route::link(
             'site',
+            // Joomla core passes "id:alias" slugs here too; its docblock just says int.
+            // @phpstan-ignore argument.type
             RouteHelper::getArticleRoute($a->id . ':' . $a->alias, (int) $a->catid, (string) $a->language),
             false,
             Route::TLS_IGNORE,
-            true
+            false
         );
+
+        return self::ORIGIN . '/' . ltrim($this->noControl($path), '/');
     }
 
     /** A short Markdown map of the site for AI assistants (llmstxt.org format). */
@@ -175,7 +226,7 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
         $app  = $this->getApplication();
         $name = $this->line((string) $app->get('sitename'));
         $desc = $this->line((string) $app->get('MetaDesc'));
-        $out  = '# ' . ($name !== '' ? $name : Uri::root()) . "\n\n";
+        $out  = '# ' . ($name !== '' ? $name : self::ORIGIN . rtrim(Uri::root(true), '/') . '/') . "\n\n";
 
         if ($desc !== '') {
             $out .= '> ' . $desc . "\n\n";
@@ -209,10 +260,10 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
                 continue;
             }
 
-            $xml .= '<url><loc>' . $this->xml($this->url($a)) . '</loc>';
+            $xml .= '<url><loc>' . $this->xmlUrl($this->url($a)) . '</loc>';
 
             foreach (\array_slice($imgs, 0, 1000) as $src) {
-                $xml .= '<image:image><image:loc>' . $this->xml($src) . '</image:loc></image:image>';
+                $xml .= '<image:image><image:loc>' . $this->xmlUrl($src) . '</image:loc></image:image>';
             }
 
             $xml .= "</url>\n";
@@ -236,7 +287,7 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
         if (preg_match_all('/<img\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i', $a->introtext . $a->fulltext, $m)) {
             foreach ($m[0] as $tag) {
                 if (preg_match('/\ssrc\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $tag, $s)) {
-                    $srcs[] = html_entity_decode($s[2] . ($s[3] ?? '') . ($s[4] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $srcs[] = html_entity_decode(($s[2] ?? '') . ($s[3] ?? '') . ($s[4] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
             }
         }
@@ -245,16 +296,20 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
 
         foreach ($srcs as $src) {
             // Joomla media fields add "#joomlaImage://..." after the path.
-            $src = trim((string) preg_replace('/#.*$/', '', $src));
+            $src = trim((string) preg_replace('/#.*$/', '', $this->noControl($src)));
 
-            if ($src === '' || stripos($src, 'data:') === 0) {
+            if ($src === '' || (preg_match('#^[a-z][a-z0-9+.-]*:#i', $src) && !preg_match('#^https?://#i', $src))) {
+                // data:, javascript: and any other non-web scheme never belongs in a sitemap.
                 continue;
             }
 
             if (strpos($src, '//') === 0) {
                 $src = 'https:' . $src;
+            } elseif ($src[0] === '/') {
+                // Already a path from the domain root: adding the site folder again would double it.
+                $src = self::ORIGIN . $src;
             } elseif (!preg_match('#^https?://#i', $src)) {
-                $src = rtrim(Uri::root(), '/') . '/' . ltrim($src, '/');
+                $src = self::ORIGIN . rtrim(Uri::root(true), '/') . '/' . $src;
             }
 
             $out[$src] = true;
@@ -265,11 +320,27 @@ final class Lycoraxalt extends CMSPlugin implements SubscriberInterface
 
     private function line(string $s): string
     {
-        return trim((string) preg_replace('/\s+/u', ' ', strip_tags($s)));
+        return trim((string) preg_replace('/\s+/u', ' ', strip_tags($this->noControl($s))));
     }
 
+    /** Escapes text for XML. Control characters are not allowed in XML 1.0, so they go. */
     private function xml(string $s): string
     {
-        return htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        return htmlspecialchars($this->noControl($s), ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /** Escapes a URL that may start with ORIGIN, keeping the placeholder intact for serve(). */
+    private function xmlUrl(string $url): string
+    {
+        if (strpos($url, self::ORIGIN) === 0) {
+            return self::ORIGIN . $this->xml(substr($url, \strlen(self::ORIGIN)));
+        }
+
+        return $this->xml($url);
+    }
+
+    private function noControl(string $s): string
+    {
+        return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $s);
     }
 }
