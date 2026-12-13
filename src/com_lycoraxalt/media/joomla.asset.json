@@ -1,0 +1,21 @@
+{
+  "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
+  "name": "com_lycoraxalt",
+  "version": "1.0.0",
+  "description": "Alt Text Fixer assets",
+  "license": "GPL-2.0-or-later",
+  "assets": [
+    {
+      "name": "com_lycoraxalt.dashboard",
+      "type": "style",
+      "uri": "com_lycoraxalt/dashboard.css"
+    },
+    {
+      "name": "com_lycoraxalt.dashboard",
+      "type": "script",
+      "uri": "com_lycoraxalt/dashboard.js",
+      "dependencies": ["core"],
+      "attributes": { "defer": true }
+    }
+  ]
+}

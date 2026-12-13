@@ -1,0 +1,42 @@
+CREATE TABLE IF NOT EXISTS `#__lycoraxalt_items` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `source` varchar(20) NOT NULL DEFAULT '',
+  `item_id` int unsigned NOT NULL DEFAULT 0,
+  `field` varchar(20) NOT NULL DEFAULT '',
+  `img_index` int unsigned NOT NULL DEFAULT 0,
+  `src` varchar(2048) NOT NULL DEFAULT '',
+  `item_title` varchar(400) NOT NULL DEFAULT '',
+  `has_alt` tinyint NOT NULL DEFAULT 0,
+  `current_alt` text,
+  `alt_key` varchar(191) NOT NULL DEFAULT '',
+  `issues` varchar(255) NOT NULL DEFAULT '',
+  `camera` tinyint NOT NULL DEFAULT 0,
+  `suggestion` varchar(400) NOT NULL DEFAULT '',
+  `confidence` varchar(10) NOT NULL DEFAULT 'manual',
+  `lang` varchar(5) NOT NULL DEFAULT 'en',
+  `fixable` tinyint NOT NULL DEFAULT 0,
+  `status` varchar(10) NOT NULL DEFAULT '',
+  `scanned` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_item` (`source`, `item_id`),
+  KEY `idx_fix` (`fixable`, `status`),
+  KEY `idx_alt_key` (`alt_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__lycoraxalt_originals` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `source` varchar(20) NOT NULL DEFAULT '',
+  `item_id` int unsigned NOT NULL DEFAULT 0,
+  `field` varchar(20) NOT NULL DEFAULT '',
+  `img_index` int unsigned NOT NULL DEFAULT 0,
+  `src` varchar(2048) NOT NULL DEFAULT '',
+  `alt_existed` tinyint NOT NULL DEFAULT 0,
+  `original_alt` text,
+  `original_tag` text,
+  `written_tag` text,
+  `undo_failed` tinyint NOT NULL DEFAULT 0,
+  `created` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_image` (`source`, `item_id`, `field`, `img_index`),
+  KEY `idx_undo` (`undo_failed`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;

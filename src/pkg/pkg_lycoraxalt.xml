@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="package" method="upgrade">
+	<name>PKG_LYCORAXALT</name>
+	<packagename>lycoraxalt</packagename>
+	<author>Youssef Ferri, Lycorax Technologies</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>(C) 2026 Youssef Ferri, Lycorax Technologies</copyright>
+	<license>GNU General Public License version 2 or later; see LICENSE.txt</license>
+	<version>1.0.0</version>
+	<description>PKG_LYCORAXALT_XML_DESCRIPTION</description>
+	<packager>Youssef Ferri, Lycorax Technologies</packager>
+	<blockChildUninstall>true</blockChildUninstall>
+	<scriptfile>script.php</scriptfile>
+
+	<files folder="packages">
+		<file type="component" id="com_lycoraxalt">com_lycoraxalt.zip</file>
+		<file type="plugin" id="lycoraxalt" group="system">plg_system_lycoraxalt.zip</file>
+	</files>
+
+	<languages folder="language">
+		<language tag="en-GB">en-GB/pkg_lycoraxalt.sys.ini</language>
+		<language tag="fr-FR">fr-FR/pkg_lycoraxalt.sys.ini</language>
+		<language tag="ar-AA">ar-AA/pkg_lycoraxalt.sys.ini</language>
+	</languages>
+
+	<updateservers>
+		<server type="extension" priority="1" name="Alt Text Fixer Updates">https://j0l30.github.io/joomla-alt-text-fixer/updates/pkg_lycoraxalt.xml</server>
+	</updateservers>
+</extension>

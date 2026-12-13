@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<updates>
+	<update>
+		<name>Alt Text Fixer</name>
+		<description>Alt Text Fixer for Joomla: scan, fix all, and undo image alt text in articles and Custom modules.</description>
+		<element>pkg_lycoraxalt</element>
+		<type>package</type>
+		<version>1.0.0</version>
+		<infourl title="Alt Text Fixer">https://j0l30.github.io/joomla-alt-text-fixer/</infourl>
+		<downloads>
+			<downloadurl type="full" format="zip">https://j0l30.github.io/joomla-alt-text-fixer/download/pkg_lycoraxalt-1.0.0.zip</downloadurl>
+		</downloads>
+		<sha256>aa810e79efdc5547a39f50880b1fbb754cec1ca45919108b07fb827a8c9b944a</sha256>
+		<tags>
+			<tag>stable</tag>
+		</tags>
+		<maintainer>Youssef Ferri, Lycorax Technologies</maintainer>
+		<maintainerurl>https://github.com/J0L30/joomla-alt-text-fixer</maintainerurl>
+		<targetplatform name="joomla" version="(4\.4|5)\..*"/>
+		<php_minimum>8.1</php_minimum>
+	</update>
+</updates>

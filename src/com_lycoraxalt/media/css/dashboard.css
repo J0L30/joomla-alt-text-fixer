@@ -1,0 +1,11 @@
+/**
+ * @package     Lycorax Alt Text Fixer
+ * @copyright   (C) 2026 Youssef Ferri, Lycorax Technologies
+ * @license     GNU General Public License version 2 or later; see LICENSE.txt
+ */
+.lcxalt-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+.lcxalt-step { position: relative; padding: 1rem 1rem 0 3rem; }
+.lcxalt-step-n { position: absolute; inset-inline-start: 0; top: 1rem; width: 2.25rem; height: 2.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--template-bg-dark-7, #e9ecef); }
+.lcxalt-score { font-size: 1.15rem; }
+.lcxalt-status { min-height: 1.5em; font-weight: 600; }
+.lcxalt-src code { word-break: break-all; }

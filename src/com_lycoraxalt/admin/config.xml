@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+	<fieldset name="component" label="COM_LYCORAXALT_OPTIONS_LABEL">
+		<field
+			name="language"
+			type="list"
+			label="COM_LYCORAXALT_OPT_LANGUAGE"
+			description="COM_LYCORAXALT_OPT_LANGUAGE_DESC"
+			default="auto"
+			validate="options"
+			>
+			<option value="auto">COM_LYCORAXALT_LANG_AUTO</option>
+			<option value="mixed">COM_LYCORAXALT_LANG_MIXED</option>
+			<option value="en">COM_LYCORAXALT_LANG_EN</option>
+			<option value="fr">COM_LYCORAXALT_LANG_FR</option>
+			<option value="ar">COM_LYCORAXALT_LANG_AR</option>
+		</field>
+		<field
+			name="seo_extras"
+			type="radio"
+			label="COM_LYCORAXALT_OPT_SEO"
+			description="COM_LYCORAXALT_OPT_SEO_DESC"
+			layout="joomla.form.field.radio.switcher"
+			default="1"
+			filter="integer"
+			>
+			<option value="0">JNO</option>
+			<option value="1">JYES</option>
+		</field>
+		<field
+			name="batch_size"
+			type="number"
+			label="COM_LYCORAXALT_OPT_BATCH"
+			description="COM_LYCORAXALT_OPT_BATCH_DESC"
+			default="20"
+			min="1"
+			max="100"
+			filter="integer"
+		/>
+	</fieldset>
+	<fieldset name="permissions" label="JCONFIG_PERMISSIONS_LABEL" description="JCONFIG_PERMISSIONS_DESC">
+		<field
+			name="rules"
+			type="rules"
+			label="JCONFIG_PERMISSIONS_LABEL"
+			filter="rules"
+			validate="rules"
+			component="com_lycoraxalt"
+			section="component"
+		/>
+	</fieldset>
+</config>

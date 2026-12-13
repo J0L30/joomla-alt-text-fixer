@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="system" method="upgrade">
+	<name>PLG_SYSTEM_LYCORAXALT</name>
+	<author>Youssef Ferri, Lycorax Technologies</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>(C) 2026 Youssef Ferri, Lycorax Technologies</copyright>
+	<license>GNU General Public License version 2 or later; see LICENSE.txt</license>
+	<version>1.0.0</version>
+	<description>PLG_SYSTEM_LYCORAXALT_XML_DESCRIPTION</description>
+	<namespace path="src">Lycorax\Plugin\System\Lycoraxalt</namespace>
+	<files>
+		<folder plugin="lycoraxalt">services</folder>
+		<folder>src</folder>
+		<folder>language</folder>
+	</files>
+</extension>

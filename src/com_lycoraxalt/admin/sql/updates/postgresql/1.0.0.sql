@@ -1,0 +1,1 @@
+-- Schema version 1.0.0 (tables are created by install.postgresql.utf8.sql)
